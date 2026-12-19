@@ -1,0 +1,32 @@
+{
+  "username": "moromerx",
+  "name": "MoRoMeR",
+  "tagline": "Security \u00b7 Homelabs \u00b7 Writing",
+  "bio": "Doin cyber stuff and keeping up with post-AI cyber attacks (pure adrenaline).",
+  "blogUrl": "https://moromer.vercel.app",
+  "links": [
+    {
+      "label": "Blog",
+      "detail": "moromer.vercel.app",
+      "url": "https://moromer.vercel.app",
+      "icon": "blog"
+    },
+    {
+      "label": "Medium",
+      "detail": "@moromerx",
+      "url": "https://medium.com/@moromerx",
+      "icon": "medium"
+    },
+    {
+      "label": "LinkedIn",
+      "detail": "in/amaanghr",
+      "url": "https://linkedin.com/in/amaanghr",
+      "icon": "linkedin"
+    }
+  ],
+  "blog": {
+    "maxPosts": 3
+  },
+  "projects": [],
+  "homelab": null
+}

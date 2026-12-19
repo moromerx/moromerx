@@ -1,0 +1,13 @@
+[
+  {
+    "title": "The Post-Quantum Clock Just Sped Up",
+    "url": "https://moromer.vercel.app/blog/Security/the-post-quantum-clock-just-sped-up",
+    "date": "2026-12-08T00:00:00.000Z",
+    "summary": "Cloudflare and Google just made big post-quantum announcements. Here's how I'd get ready, and how I'd explain the threats to anyone outside security.",
+    "tags": [
+      "post-quantum",
+      "cryptography",
+      "cloudflare"
+    ]
+  }
+]
