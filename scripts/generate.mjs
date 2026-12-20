@@ -293,8 +293,6 @@ function renderHero(cfg, avatar) {
   s += '<text x="' + tx + '" y="' + n2(y) + '" font-size="12" letter-spacing="2.64" fill="' + C.accent + '">' + esc(String(cfg.tagline || "").toUpperCase()) + "</text>";
   y += 8 + 44; // name baseline
   s += '<text class="d" x="' + tx + '" y="' + n2(y) + '" font-size="52" font-weight="700" letter-spacing="-1.04" fill="' + C.white + '">' + esc(cfg.name) + "</text>";
-  const nameW = displayWidth(cfg.name, 52, 700) - 1.04 * String(cfg.name).length;
-  s += '<text x="' + n2(tx + nameW + 12) + '" y="' + n2(y - 2) + '" font-size="17" fill="' + C.dim + '">@' + esc(cfg.username) + "</text>";
   y += 12 + 15;
   for (const line of bioLines) {
     s += '<text x="' + tx + '" y="' + n2(y) + '" font-size="' + bioSize + '" fill="' + C.bio + '">' + esc(line) + "</text>";
@@ -309,7 +307,6 @@ function renderBlog(cfg, posts, num, targetH) {
   const W = COL_W;
   const max = (cfg.blog && cfg.blog.maxPosts) || 3;
   const list = posts.slice(0, max);
-  const host = new URL(cfg.blogUrl).hostname;
   let body = "";
   let H;
 
@@ -348,7 +345,6 @@ function renderBlog(cfg, posts, num, targetH) {
     const fy = H - 24;
     body += inner;
     if (p) {
-      body += '<text x="' + x + '" y="' + fy + '" font-size="12.5" fill="' + C.dim + '">' + esc(host) + "</text>";
       body += '<text x="' + (W - PAD) + '" y="' + fy + '" font-size="12.5" fill="' + C.accent + '" text-anchor="end">Read post ↗</text>';
     }
   } else {
@@ -368,13 +364,13 @@ function renderBlog(cfg, posts, num, targetH) {
         body += '<text class="d" x="' + (PAD + 20) + '" y="' + n2(y) + '" font-size="15" font-weight="700" fill="' + C.white + '">' + esc(line) + "</text>";
         y += 20;
       }
-      body += '<text x="' + (PAD + 20) + '" y="' + n2(y + 1) + '" font-size="12" fill="' + C.dim + '">' + esc(date + (date ? " · " : "") + host) + "</text>";
+      if (date) body += '<text x="' + (PAD + 20) + '" y="' + n2(y + 1) + '" font-size="12" fill="' + C.dim + '">' + esc(date) + "</text>";
     });
   }
 
   let s = svgOpen(W, H) + "<title>Latest blog posts</title>";
   s += panel(W, H);
-  s += panelBar(num, list.length > 1 ? "Latest Posts" : "Latest Post", W);
+  s += panelBar(num, "Latest Posts", W);
   s += body + "</svg>\n";
   return { svg: s, height: H };
 }
