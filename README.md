@@ -4,6 +4,6 @@
 </p>
 
 <p>
-  <a href="https://moromer.vercel.app/blog/Security/the-post-quantum-clock-just-sped-up"><img align="left" src="assets/blog.svg" width="47%" alt="Latest blog posts"></a><img align="right" src="assets/links-header.svg" width="47%" alt="Links"><a href="https://moromer.vercel.app"><img align="right" src="assets/link-blog.svg" width="47%" alt="Blog · moromer.vercel.app"></a><a href="https://medium.com/@moromerx"><img align="right" src="assets/link-medium.svg" width="47%" alt="Medium · @moromerx"></a><a href="https://linkedin.com/in/amaanghr"><img align="right" src="assets/link-linkedin.svg" width="47%" alt="LinkedIn · in/amaanghr"></a><img align="right" src="assets/links-footer.svg" width="47%" alt="">
+  <a href="https://moromer.vercel.app/blog"><img align="left" src="assets/blog.svg" width="47%" alt="Latest blog posts"></a><img align="right" src="assets/links-header.svg" width="47%" alt="Links"><a href="https://moromer.vercel.app"><img align="right" src="assets/link-blog.svg" width="47%" alt="Blog · moromer.vercel.app"></a><a href="https://medium.com/@moromerx"><img align="right" src="assets/link-medium.svg" width="47%" alt="Medium · @moromerx"></a><a href="https://linkedin.com/in/amaanghr"><img align="right" src="assets/link-linkedin.svg" width="47%" alt="LinkedIn · in/amaanghr"></a><img align="right" src="assets/links-footer.svg" width="47%" alt="">
   <br clear="all">
 </p>

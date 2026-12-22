@@ -1,5 +1,29 @@
 [
   {
+    "title": "Project Crucible, Part 1: Threat Modeling a Full-Stack Web App",
+    "url": "https://moromer.vercel.app/blog/Security/project-crucible-part-1-threat-modeling",
+    "date": "2026-12-21T00:00:00.000Z",
+    "summary": "Mapping the Full Stack FastAPI template, drawing its trust boundaries, and walking through the security practices already built into the app.",
+    "tags": [
+      "project-crucible",
+      "threat-modeling",
+      "appsec"
+    ]
+  },
+  {
+    "title": "Project Crucible, Part 2: Replacing All-or-Nothing Admin With Roles and Rules",
+    "url": "https://moromer.vercel.app/blog/Security/project-crucible-part-2-rbac",
+    "date": "2026-12-21T00:00:00.000Z",
+    "summary": "A single is_superuser flag forces an all-or-nothing choice. We test what goes wrong with a support agent account, then replace it with RBAC permissions and an ABAC rule.",
+    "tags": [
+      "project-crucible",
+      "rbac",
+      "abac",
+      "authorization",
+      "appsec"
+    ]
+  },
+  {
     "title": "The Post-Quantum Clock Just Sped Up",
     "url": "https://moromer.vercel.app/blog/Security/the-post-quantum-clock-just-sped-up",
     "date": "2026-12-08T00:00:00.000Z",
