@@ -20,8 +20,9 @@ const ASSETS = path.join(ROOT, "assets");
 // ---------- design tokens (Style 1: Technical Spec / Brutalist) ----------
 const C = {
   canvas: "#0d1117",
-  panel: "#0a0a0a",
-  border: "#2e2e2e",
+  panel: "#000000",
+  border: "#2a2a2a", // internal dividers
+  outline: "#ff5500", // outer box outline
   accent: "#ff5500",
   white: "#ffffff",
   text: "#f2f2f2",
@@ -35,9 +36,11 @@ const MONO = "'IBM Plex Mono', 'DejaVu Sans Mono', 'Liberation Mono', ui-monospa
 const DISPLAY = "'Space Grotesk', 'Inter', 'Segoe UI', Helvetica, Arial, sans-serif";
 const COL_W = 440; // each column of the two-column row
 const FULL_W = 896; // hero / full-width sections
+const HALF_W = FULL_W / 2; // each cell of the joined bottom row
 const BAR_H = 34; // section header strip height
 const PAD = 24; // inner horizontal padding of the lower cards
 const TICK = 9; // corner tick inset from the panel edge
+const SHOW_TICKS = false; // orange + ticks clash with the orange outer outline
 
 // ---------- helpers ----------
 const esc = (s) =>
@@ -231,6 +234,7 @@ const idx = (n) => String(n).padStart(2, "0");
 
 // Small orange registration "+" drawn fully inside the panel.
 function tick(cx, cy, arm = 5) {
+  if (!SHOW_TICKS) return "";
   return (
     '<path d="M' + n2(cx) + " " + n2(cy - arm) + "V" + n2(cy + arm) + "M" + n2(cx - arm) + " " + n2(cy) + "H" + n2(cx + arm) + '" stroke="' + C.accent + '" stroke-width="1"/>'
   );
@@ -245,7 +249,7 @@ function barLabel(num, title, x, baseline) {
 
 // Full panel used by single-SVG sections (hero, projects, homelab).
 function panel(W, H) {
-  let s = '<rect x="0.5" y="0.5" width="' + (W - 1) + '" height="' + (H - 1) + '" fill="' + C.panel + '" stroke="' + C.border + '"/>';
+  let s = '<rect x="0.5" y="0.5" width="' + (W - 1) + '" height="' + (H - 1) + '" fill="' + C.panel + '" stroke="' + C.outline + '"/>';
   s += tick(TICK, TICK) + tick(W - TICK, TICK) + tick(TICK, H - TICK) + tick(W - TICK, H - TICK);
   return s;
 }
@@ -253,12 +257,85 @@ function panel(W, H) {
 function panelBar(num, title, W) {
   return (
     barLabel(num, title, 16, BAR_H / 2 + 4) +
-    '<line x1="0" y1="' + (BAR_H + 0.5) + '" x2="' + W + '" y2="' + (BAR_H + 0.5) + '" stroke="' + C.border + '"/>'
+    '<line x1="1" y1="' + (BAR_H + 0.5) + '" x2="' + (W - 1) + '" y2="' + (BAR_H + 0.5) + '" stroke="' + C.border + '"/>'
   );
 }
 
-// ---------- hero ----------
-function renderHero(cfg, avatar) {
+// ---------- hero (profile) ----------
+// The profile card is sliced so the link icons in the top-right header bar can
+// each be their own clickable image on GitHub:
+//   hero-header.svg     left part of the "01 // PROFILE" header bar
+//   icon-<name>.svg     one header-bar tile per link icon (Blog, Medium, LinkedIn)
+//   hero-body.svg       the profile body under the header bar
+// Slices share fills and edge lines so they join into one seamless panel.
+const ICON_W = 48; // width of one icon tile in the header bar
+
+// 1px filled edge strips (instead of strokes) so edges stay crisp and never double up.
+const CORNER_R = 6; // outer corner radius of the unified block, like GitHub's 6px cards
+
+// Fill + 1px outer border for a tile that owns one outer corner of the joined block.
+// corner: "tl" | "tr" | "bl" | "br". The area outside the rounded arc stays transparent.
+// edges are the straight outer edges this tile draws (same meaning as edges()).
+function roundedCorner(W, H, corner, { top = false, bottom = false, left = false, right = false } = {}) {
+  const R = CORNER_R;
+  const r = R - 0.5; // stroke is centered on the path, so its outer edge lands on radius R
+  let fill, stroke;
+  if (corner === "tl") {
+    fill = "M" + R + " 0H" + W + "V" + H + "H0V" + R + "A" + R + " " + R + " 0 0 1 " + R + " 0Z";
+    stroke = "M0.5 " + H + "V" + R + "A" + r + " " + r + " 0 0 1 " + R + " 0.5H" + W;
+  } else if (corner === "tr") {
+    fill = "M0 0H" + (W - R) + "A" + R + " " + R + " 0 0 1 " + W + " " + R + "V" + H + "H0Z";
+    stroke = "M0 0.5H" + (W - R) + "A" + r + " " + r + " 0 0 1 " + (W - 0.5) + " " + R + "V" + H;
+  } else if (corner === "bl") {
+    fill = "M0 0H" + W + "V" + H + "H" + R + "A" + R + " " + R + " 0 0 1 0 " + (H - R) + "Z";
+    stroke = "M0.5 0V" + (H - R) + "A" + r + " " + r + " 0 0 0 " + R + " " + (H - 0.5) + "H" + W;
+  } else {
+    fill = "M0 0H" + W + "V" + (H - R) + "A" + R + " " + R + " 0 0 1 " + (W - R) + " " + H + "H0Z";
+    stroke = "M" + (W - 0.5) + " 0V" + (H - R) + "A" + r + " " + r + " 0 0 1 " + (W - R) + " " + (H - 0.5) + "H0";
+  }
+  return '<path d="' + fill + '" fill="' + C.panel + '"/><path d="' + stroke + '" fill="none" stroke="' + C.outline + '" stroke-width="1"/>';
+}
+
+function edges(W, H, { top = false, bottom = false, left = false, right = false, bottomColor = C.outline } = {}) {
+  let s = "";
+  if (top) s += '<rect x="0" y="0" width="' + W + '" height="1" fill="' + C.outline + '"/>';
+  if (bottom) s += '<rect x="0" y="' + (H - 1) + '" width="' + W + '" height="1" fill="' + bottomColor + '"/>';
+  if (left) s += '<rect x="0" y="0" width="1" height="' + H + '" fill="' + C.outline + '"/>';
+  if (right) s += '<rect x="' + (W - 1) + '" y="0" width="1" height="' + H + '" fill="' + C.outline + '"/>';
+  return s;
+}
+
+// Simple monochrome glyphs, drawn in an 18x18 box at (ox, oy).
+function iconGlyph(name, ox, oy) {
+  const fg = C.text;
+  const g = (inner) => '<g transform="translate(' + n2(ox) + " " + n2(oy) + ')">' + inner + "</g>";
+  if (name === "blog") {
+    // minimal globe: outline, equator and one meridian, same footprint as the other icons
+    return g(
+      '<circle cx="9" cy="9" r="7.6" stroke="' + fg + '" stroke-width="1.4"/>' +
+      '<ellipse cx="9" cy="9" rx="3.3" ry="7.6" stroke="' + fg + '" stroke-width="1.2"/>' +
+      '<line x1="1.4" y1="9" x2="16.6" y2="9" stroke="' + fg + '" stroke-width="1.2"/>'
+    );
+  }
+  if (name === "medium") {
+    return g(
+      '<ellipse cx="5.2" cy="9" rx="5" ry="5.6" fill="' + fg + '"/>' +
+      '<ellipse cx="12.9" cy="9" rx="2.2" ry="5.2" fill="' + fg + '"/>' +
+      '<ellipse cx="17" cy="9" rx="0.9" ry="4.8" fill="' + fg + '"/>'
+    );
+  }
+  if (name === "linkedin") {
+    return g(
+      '<rect x="0.8" y="0.8" width="16.4" height="16.4" rx="2.4" fill="' + fg + '"/>' +
+      '<circle cx="4.6" cy="4.7" r="1.35" fill="' + C.panel + '"/>' +
+      '<rect x="3.4" y="7.2" width="2.4" height="7.2" fill="' + C.panel + '"/>' +
+      '<path d="M7.6 7.2H10V8.3C10.5 7.5 11.4 7 12.6 7C14.6 7 15.4 8.2 15.4 10.3V14.4H13V10.8C13 9.7 12.6 9.1 11.7 9.1C10.7 9.1 10 9.8 10 11V14.4H7.6Z" fill="' + C.panel + '"/>'
+    );
+  }
+  return g('<circle cx="9" cy="9" r="6" stroke="' + fg + '" stroke-width="1.4"/>');
+}
+
+function renderHero(cfg, avatar, links) {
   const W = FULL_W;
   const as = 112;
   const ax = 28;
@@ -266,7 +343,6 @@ function renderHero(cfg, avatar) {
   const right = W - 28;
   const avail = right - tx;
 
-  // Bio: one line if it fits, otherwise wrap cleanly BEFORE a trailing "(...)".
   let bioSize = 15;
   const bio = String(cfg.bio || "");
   while (bioSize > 13 && monoWidth(bio, bioSize) > avail) bioSize -= 0.5;
@@ -283,28 +359,63 @@ function renderHero(cfg, avatar) {
   const top = BAR_H + (bodyH - blockH) / 2;
   const ay = BAR_H + (bodyH - as) / 2;
 
-  let s = svgOpen(W, H) + "<title>" + esc(cfg.name + " (@" + cfg.username + ")") + "</title>";
-  s += panel(W, H);
-  s += panelBar(1, "Profile", W);
-  s += '<image href="data:' + avatar.mime + ";base64," + avatar.b64 + '" xlink:href="data:' + avatar.mime + ";base64," + avatar.b64 + '" x="' + ax + '" y="' + n2(ay) + '" width="' + as + '" height="' + as + '" preserveAspectRatio="xMidYMid slice"/>';
-  s += '<rect x="' + (ax + 0.5) + '" y="' + n2(ay + 0.5) + '" width="' + (as - 1) + '" height="' + (as - 1) + '" stroke="' + C.border + '"/>';
+  const icons = links || [];
+  const headLeftW = W - ICON_W * icons.length;
+  const pieces = [];
 
-  let y = top + 12; // tagline baseline
-  s += '<text x="' + tx + '" y="' + n2(y) + '" font-size="12" letter-spacing="2.64" fill="' + C.accent + '">' + esc(String(cfg.tagline || "").toUpperCase()) + "</text>";
-  y += 8 + 44; // name baseline
-  s += '<text class="d" x="' + tx + '" y="' + n2(y) + '" font-size="52" font-weight="700" letter-spacing="-1.04" fill="' + C.white + '">' + esc(cfg.name) + "</text>";
-  y += 12 + 15;
-  for (const line of bioLines) {
-    s += '<text x="' + tx + '" y="' + n2(y) + '" font-size="' + bioSize + '" fill="' + C.bio + '">' + esc(line) + "</text>";
-    y += 22;
+  // Header bar, left part: top + left outer edges, label, subtle divider underneath.
+  {
+    const w = headLeftW, h = BAR_H;
+    let s = svgOpen(w, h) + "<title>" + esc(cfg.name + " (@" + cfg.username + ")") + "</title>";
+    s += roundedCorner(w, h, "tl");
+    s += barLabel(1, "Profile", 16, BAR_H / 2 + 4);
+    s += '<rect x="1" y="' + (BAR_H - 1) + '" width="' + (w - 1) + '" height="1" fill="' + C.border + '"/>';
+    s += "</svg>\n";
+    pieces.push({ file: "hero-header.svg", svg: s, width: w, alt: cfg.name + " · " + cfg.tagline });
   }
-  s += "</svg>\n";
-  return s;
+  // Header bar, icon tiles.
+  icons.forEach((l, i) => {
+    const w = ICON_W, h = BAR_H;
+    const last = i === icons.length - 1;
+    let s = svgOpen(w, h) + "<title>" + esc(l.label) + "</title>";
+    if (last) s += roundedCorner(w, h, "tr");
+    else {
+      s += '<rect x="0" y="0" width="' + w + '" height="' + h + '" fill="' + C.panel + '"/>';
+      s += edges(w, h, { top: true });
+    }
+    s += '<rect x="0" y="' + (BAR_H - 1) + '" width="' + (last ? w - 1 : w) + '" height="1" fill="' + C.border + '"/>';
+    s += iconGlyph(l.icon, (w - 18) / 2 - (last ? 0.5 : 0), (BAR_H - 1 - 18) / 2);
+    s += "</svg>\n";
+    pieces.push({ file: "icon-" + (l.icon || "link" + i) + ".svg", svg: s, width: w, href: l.url, alt: l.label });
+  });
+  // Body: left + right outer edges; bottom edge is the shared divider above the lower row.
+  {
+    const w = W, h = bodyH;
+    let s = svgOpen(w, h) + "<title>" + esc(cfg.name + " (@" + cfg.username + ")") + "</title>";
+    s += '<rect x="0" y="0" width="' + w + '" height="' + h + '" fill="' + C.panel + '"/>';
+    s += edges(w, h, { left: true, right: true, bottom: true });
+    const shift = -BAR_H; // body coordinates are the old full-card coordinates minus the header bar
+    s += '<image href="data:' + avatar.mime + ";base64," + avatar.b64 + '" xlink:href="data:' + avatar.mime + ";base64," + avatar.b64 + '" x="' + ax + '" y="' + n2(ay + shift) + '" width="' + as + '" height="' + as + '" preserveAspectRatio="xMidYMid slice"/>';
+    s += '<rect x="' + (ax + 0.5) + '" y="' + n2(ay + shift + 0.5) + '" width="' + (as - 1) + '" height="' + (as - 1) + '" stroke="' + C.border + '"/>';
+
+    let y = top + 12 + shift; // tagline baseline
+    s += '<text x="' + tx + '" y="' + n2(y) + '" font-size="12" letter-spacing="2.64" fill="' + C.accent + '">' + esc(String(cfg.tagline || "").toUpperCase()) + "</text>";
+    y += 8 + 44; // name baseline
+    s += '<text class="d" x="' + tx + '" y="' + n2(y) + '" font-size="52" font-weight="700" letter-spacing="-1.04" fill="' + C.white + '">' + esc(cfg.name) + "</text>";
+    y += 12 + 15;
+    for (const line of bioLines) {
+      s += '<text x="' + tx + '" y="' + n2(y) + '" font-size="' + bioSize + '" fill="' + C.bio + '">' + esc(line) + "</text>";
+      y += 22;
+    }
+    s += "</svg>\n";
+    pieces.push({ file: "hero-body.svg", svg: s, width: w, alt: cfg.name + " · " + cfg.tagline });
+  }
+  return { pieces, height: H, bodyH };
 }
 
 // ---------- blog card ----------
-function renderBlog(cfg, posts, num, targetH) {
-  const W = COL_W;
+function renderBlog(cfg, posts, num, targetH, width = COL_W) {
+  const W = width;
   const max = (cfg.blog && cfg.blog.maxPosts) || 3;
   const list = posts.slice(0, max);
   let body = "";
@@ -369,8 +480,12 @@ function renderBlog(cfg, posts, num, targetH) {
   }
 
   let s = svgOpen(W, H) + "<title>Latest blog posts</title>";
-  s += panel(W, H);
-  s += panelBar(num, "Latest Posts", W);
+  // Bottom-left cell of the joined block: left + bottom outer edges, right edge is the
+  // shared divider with the homelab cell. The top edge is drawn by the profile body.
+  s += roundedCorner(W, H, "bl");
+  s += edges(W, H, { right: true });
+  s += barLabel(num, "Latest Posts", 16, BAR_H / 2 + 4);
+  s += '<rect x="1" y="' + (BAR_H - 1) + '" width="' + (W - 2) + '" height="1" fill="' + C.border + '"/>';
   s += body + "</svg>\n";
   return { svg: s, height: H };
 }
@@ -384,8 +499,8 @@ function renderBlog(cfg, posts, num, targetH) {
 // All strips share the same width, fill and edge lines so they join seamlessly.
 function sideBorders(W, H) {
   return (
-    '<line x1="0.5" y1="0" x2="0.5" y2="' + n2(H) + '" stroke="' + C.border + '"/>' +
-    '<line x1="' + (W - 0.5) + '" y1="0" x2="' + (W - 0.5) + '" y2="' + n2(H) + '" stroke="' + C.border + '"/>'
+    '<line x1="0.5" y1="0" x2="0.5" y2="' + n2(H) + '" stroke="' + C.outline + '"/>' +
+    '<line x1="' + (W - 0.5) + '" y1="0" x2="' + (W - 0.5) + '" y2="' + n2(H) + '" stroke="' + C.outline + '"/>'
   );
 }
 
@@ -401,7 +516,7 @@ function linksPieces(cfg, num, stretch = 0) {
     const H = LINK_TOP;
     let s = svgOpen(W, H) + "<title>Links</title>";
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="' + C.panel + '"/>';
-    s += '<path d="M0.5 ' + H + "V0.5H" + (W - 0.5) + "V" + H + '" stroke="' + C.border + '"/>';
+    s += '<path d="M0.5 ' + H + "V0.5H" + (W - 0.5) + "V" + H + '" stroke="' + C.outline + '"/>';
     s += tick(TICK, TICK) + tick(W - TICK, TICK);
     s += panelBar(num, "Links", W);
     s += "</svg>\n";
@@ -434,7 +549,7 @@ function linksPieces(cfg, num, stretch = 0) {
     const H = LINK_BOTTOM;
     let s = svgOpen(W, H) + "<title>Links</title>";
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="' + C.panel + '"/>';
-    s += '<path d="M0.5 0V' + (H - 0.5) + "H" + (W - 0.5) + 'V0" stroke="' + C.border + '"/>';
+    s += '<path d="M0.5 0V' + (H - 0.5) + "H" + (W - 0.5) + 'V0" stroke="' + C.outline + '"/>';
     s += tick(TICK, H - TICK) + tick(W - TICK, H - TICK);
     s += "</svg>\n";
     pieces.push({ file: "links-footer.svg", svg: s, height: H });
@@ -472,74 +587,134 @@ function renderProjects(projects, num, width = FULL_W, minH = 0) {
   return s;
 }
 
-function renderHomelab(homelab, num, width = FULL_W, minH = 0) {
+// Bracken Homelab cell: first-person blurb, a small architecture thumbnail and the CTA.
+// layout "below": text on top, thumbnail centered under it.
+// layout "beside": text on the left, thumbnail on the right.
+function renderHomelab(homelab, num, width = FULL_W, minH = 0, thumb = null, layout = "below") {
   const W = width;
-  const items = Array.isArray(homelab) ? homelab : homelab.items || [];
-  const title = (!Array.isArray(homelab) && homelab.title) || "Homelab";
-  const lines = Math.ceil(items.length / 3) || 1;
-  const H = Math.max(minH, BAR_H + 22 + lines * 42 + 16);
-  let s = svgOpen(W, H) + "<title>" + esc(title) + "</title>" + panel(W, H) + panelBar(num, title, W);
-  let x = PAD, y = BAR_H + 22;
-  items.forEach((it) => {
-    const text = typeof it === "string" ? it : [it.label, it.value].filter(Boolean).join(": ");
-    const bw = monoWidth(text, 13) + 34;
-    if (x + bw > W - PAD) { x = PAD; y += 42; }
-    s += '<rect x="' + (x + 0.5) + '" y="' + (y + 0.5) + '" width="' + n2(bw - 1) + '" height="31" fill="' + C.panel + '" stroke="' + C.border + '"/>';
-    s += '<rect x="' + (x + 11) + '" y="' + (y + 13) + '" width="6" height="6" fill="' + C.accent + '"/>';
-    s += '<text x="' + (x + 25) + '" y="' + (y + 21) + '" font-size="13" fill="' + C.text + '">' + esc(text) + "</text>";
-    x += bw + 10;
+  const obj = !Array.isArray(homelab) && homelab ? homelab : {};
+  const title = obj.title || "Homelab";
+  const url = obj.url || "";
+  const desc = String(obj.description || "").trim();
+  // "Check it out:" sits inline at the end of the paragraph, right above the thumbnail.
+  const cue = String(obj.cta || "").trim();
+  const size = 13.5;
+  const lineH = 21.5;
+  const top = BAR_H + 24;
+
+  // Wrap the paragraph plus the cue as one run of words, remembering which words are the cue.
+  const words = desc.split(/\s+/).filter(Boolean).map((w) => ({ w, cue: false }));
+  for (const w of cue.split(/\s+/).filter(Boolean)) words.push({ w, cue: true });
+  const lines = [];
+  let cur = [];
+  const widthOf = (arr) => monoWidth(arr.map((x) => x.w).join(" "), size);
+  for (const word of words) {
+    const next = [...cur, word];
+    if (!cur.length || widthOf(next) <= W - PAD * 2) cur = next;
+    else {
+      lines.push(cur);
+      cur = [word];
+    }
+  }
+  if (cur.length) lines.push(cur);
+  const textBottom = lines.length ? top + size + (lines.length - 1) * lineH : BAR_H;
+
+  const aspect = thumb ? thumb.width / thumb.height : 1;
+  let img = null;
+  let H;
+  if (thumb) {
+    const imgW = W - PAD * 2 - 56;
+    img = { w: imgW, h: imgW / aspect, x: (W - imgW) / 2 };
+    H = Math.ceil(Math.max(minH, textBottom + 14 + img.h + 22));
+  } else {
+    H = Math.ceil(Math.max(minH, textBottom + 24));
+  }
+
+  let s = svgOpen(W, H) + "<title>" + esc(title) + "</title>";
+  if (W < FULL_W) {
+    // Bottom-right cell of the joined block: right + bottom outer edges only.
+    s += roundedCorner(W, H, "br");
+  } else {
+    s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="' + C.panel + '"/>';
+    s += edges(W, H, { top: true, left: true, right: true, bottom: true });
+  }
+  s += barLabel(num, title, 16, BAR_H / 2 + 4);
+  s += '<rect x="0" y="' + (BAR_H - 1) + '" width="' + (W - 1) + '" height="1" fill="' + C.border + '"/>';
+  lines.forEach((line, i) => {
+    const y = n2(top + size + i * lineH);
+    // group consecutive words by color so the cue can be orange inside the paragraph
+    let inner = "";
+    let run = [];
+    let runCue = null;
+    const flush = () => {
+      if (!run.length) return;
+      const txt = esc(run.join(" "));
+      inner += runCue ? '<tspan fill="' + C.accent + '">' + txt + "</tspan>" : txt;
+      run = [];
+    };
+    line.forEach((word) => {
+      if (runCue !== null && word.cue !== runCue) {
+        flush();
+        inner += " ";
+      }
+      runCue = word.cue;
+      run.push(word.w);
+    });
+    flush();
+    s += '<text x="' + PAD + '" y="' + y + '" font-size="' + size + '" fill="' + C.body + '">' + inner + "</text>";
   });
-  const realH = Math.max(minH, y + 32 + 20);
-  s = s.replace('height="' + H + '" viewBox="0 0 ' + W + " " + H + '"', 'height="' + realH + '" viewBox="0 0 ' + W + " " + realH + '"');
-  s = s.replace(panel(W, H), panel(W, realH));
+  if (img && thumb) {
+    const areaTop = textBottom + 14;
+    const areaBottom = H - 22;
+    const iy = areaTop + Math.max(0, (areaBottom - areaTop - img.h) / 2);
+    const data = "data:" + thumb.mime + ";base64," + thumb.b64;
+    const clip = "hlthumb";
+    s = s.replace("<defs>", '<defs><clipPath id="' + clip + '"><rect x="' + n2(img.x) + '" y="' + n2(iy) + '" width="' + n2(img.w) + '" height="' + n2(img.h) + '" rx="3"/></clipPath>');
+    s += '<image href="' + data + '" xlink:href="' + data + '" x="' + n2(img.x) + '" y="' + n2(iy) + '" width="' + n2(img.w) + '" height="' + n2(img.h) + '" preserveAspectRatio="xMidYMid meet" clip-path="url(#' + clip + ')"/>';
+    s += '<rect x="' + n2(img.x + 0.5) + '" y="' + n2(iy + 0.5) + '" width="' + n2(img.w - 1) + '" height="' + n2(img.h - 1) + '" rx="3" fill="none" stroke="' + C.border + '"/>';
+  }
   s += "</svg>\n";
   return s;
 }
 
+async function getHomelabThumb(homelab) {
+  const obj = !Array.isArray(homelab) && homelab ? homelab : {};
+  const rel = obj.image || "assets/homelab-diagram.png";
+  const file = path.join(ROOT, rel);
+  if (!existsSync(file)) {
+    console.warn("Homelab thumbnail: " + rel + " not found; drawing the card without it.");
+    return null;
+  }
+  const buf = await readFile(file);
+  // PNG header: width/height at bytes 16..24
+  const width = buf.readUInt32BE(16);
+  const height = buf.readUInt32BE(20);
+  return { mime: "image/png", b64: buf.toString("base64"), width, height };
+}
+
 // ---------- README ----------
-function buildReadme(cfg, { pieces, hasProjects, hasHomelab, posts }) {
-  const L = [];
-  L.push("<!-- Generated by scripts/generate.mjs. Edit profile.config.json instead of this file. -->");
-  L.push('<p align="center">');
-  L.push('  <img src="assets/hero.svg" width="100%" alt="' + esc(cfg.name + " · " + cfg.tagline) + '">');
-  L.push("</p>");
-  L.push("");
-  if (hasProjects || hasHomelab) {
-    if (hasProjects && hasHomelab) {
-      L.push("<p>");
-      L.push('  <img align="left" src="assets/projects.svg" width="47%" alt="Featured projects"><img align="right" src="assets/homelab.svg" width="47%" alt="Homelab">');
-      L.push('  <br clear="all">');
-      L.push("</p>");
-    } else if (hasProjects) {
-      L.push('<p align="center"><img src="assets/projects.svg" width="100%" alt="Featured projects"></p>');
-    } else {
-      L.push('<p align="center"><img src="assets/homelab.svg" width="100%" alt="Homelab"></p>');
-    }
-    L.push("");
-  }
-  // Two-column row without a table: the blog card floats left, and the Links
-  // strips stack beside it on the right. The strips float right (align=right),
-  // which avoids the baseline gaps that inline images get from GitHub's
-  // line-height: 1.5 in standards mode. They are written on one line with no
-  // whitespace or <br> between them, and use 47% width so the float's 20px
-  // padding still lets them sit beside the blog card. Together the strips form
-  // one seamless outer panel. Each link strip is wrapped in its own <a>, so
-  // every link is clickable on GitHub.
-  const blogHref = posts.length === 1 ? posts[0].url : cfg.blogUrl.replace(/\/$/, "") + "/blog";
-  const head = pieces.find((p) => p.file === "links-header.svg");
-  const foot = pieces.find((p) => p.file === "links-footer.svg");
-  let row = '  <a href="' + esc(blogHref) + '"><img align="left" src="assets/blog.svg" width="47%" alt="Latest blog posts"></a>';
-  row += '<img align="right" src="assets/' + head.file + '" width="47%" alt="Links">';
-  for (const p of pieces.filter((p) => p.href)) {
-    row += '<a href="' + esc(p.href) + '"><img align="right" src="assets/' + p.file + '" width="47%" alt="' + esc(p.alt) + '"></a>';
-  }
-  row += '<img align="right" src="assets/' + foot.file + '" width="47%" alt="">';
-  L.push("<p>");
-  L.push(row);
-  L.push('  <br clear="all">');
-  L.push("</p>");
-  L.push("");
-  return L.join("\n");
+// Everything sits in ONE <div> with the tiles written back to back (no whitespace
+// or newlines between them). Each <img> uses align="top", which GitHub keeps, so
+// rows wrap with zero baseline gap and the slices form one seamless black block
+// with an orange outline. Links inside an SVG are not clickable on GitHub, so each
+// icon tile and each bottom cell is its own <a><img></a>.
+function buildReadme(cfg, { heroPieces, posts, hasHomelab }) {
+  const pct = (w) => (Math.round((w / FULL_W) * 1000000) / 10000).toFixed(4).replace(/\.?0+$/, "") + "%";
+  const tile = (file, w, alt, href) => {
+    const img = '<img align="top" src="assets/' + file + '" width="' + pct(w) + '" alt="' + esc(alt) + '">';
+    return href ? '<a href="' + esc(href) + '">' + img + "</a>" : img;
+  };
+  const blogHref = cfg.blogUrl.replace(/\/$/, "") + "/blog";
+  const hl = cfg.homelab || {};
+  const hlUrl = (!Array.isArray(hl) && hl.url) || "";
+  const head = heroPieces.filter((p) => p.file !== "hero-body.svg");
+  const body = heroPieces.find((p) => p.file === "hero-body.svg");
+  let row = "";
+  for (const p of head) row += tile(p.file, p.width, p.alt, p.href);
+  row += tile(body.file, body.width, body.alt);
+  row += tile("blog.svg", HALF_W, "Latest blog posts", blogHref);
+  if (hasHomelab) row += tile("homelab.svg", HALF_W, hl.title || "Bracken Homelab", hlUrl);
+  return "<!-- Generated by scripts/generate.mjs. Edit profile.config.json instead of this file. -->\n<div>" + row + "</div>\n";
 }
 
 // ---------- main ----------
@@ -548,71 +723,36 @@ async function main() {
   await mkdir(ASSETS, { recursive: true });
 
   const [posts, avatar] = await Promise.all([getPosts(cfg), getAvatar(cfg)]);
+  const thumb = await getHomelabThumb(cfg.homelab);
+  const hlLayout = process.env.HOMELAB_LAYOUT || "below";
 
-  const projects = Array.isArray(cfg.projects) ? cfg.projects : [];
-  const hasProjects = projects.length > 0;
   const homelab = cfg.homelab;
-  const hasHomelab = !!homelab && (Array.isArray(homelab) ? homelab.length > 0 : (homelab.items || []).length > 0);
-
-  // Section numbers follow the order on the page; optional sections slot in when enabled.
-  let n = 1;
-  const heroNum = n++;
-  const projectsNum = hasProjects ? n++ : 0;
-  const homelabNum = hasHomelab ? n++ : 0;
-  const blogNum = n++;
-  const linksNum = n++;
+  const hasHomelab = !!homelab && (Array.isArray(homelab) ? homelab.length > 0 : (homelab.items || []).length > 0 || !!homelab.description);
+  // Link icons in the profile header bar: Blog, Medium, LinkedIn (the Homelab link lives in the bottom-right cell).
+  const iconLinks = (cfg.links || []).filter((l) => ["blog", "medium", "linkedin"].includes(l.icon));
 
   const outputs = new Map();
-  outputs.set("hero.svg", renderHero(cfg, avatar));
+  const hero = renderHero(cfg, avatar, iconLinks);
+  for (const p of hero.pieces) outputs.set(p.file, p.svg);
 
-  // Size both columns from their natural heights, then stretch the link rows so
-  // the two cards end flush. Heights are whole pixels to avoid seams.
-  const blogNatural = renderBlog(cfg, posts, blogNum, 0).height;
-  let pieces = linksPieces(cfg, linksNum);
-  const linksNatural = linksColumnHeight(pieces);
-  const target = Math.max(blogNatural, linksNatural);
-  const nLinks = pieces.filter((p) => p.href).length || 1;
-  if (target > linksNatural) pieces = linksPieces(cfg, linksNum, (target - linksNatural) / nLinks);
-  // keep strip heights integral and make the sum exact
-  {
-    const rows = pieces.filter((p) => p.href);
-    const fixed = linksColumnHeight(pieces.filter((p) => !p.href));
-    const each = Math.floor((target - fixed) / nLinks);
-    let rest = target - fixed - each * nLinks;
-    for (const p of rows) {
-      const h = each + (rest > 0 ? 1 : 0);
-      if (rest > 0) rest--;
-      p.svg = p.svg
-        .replace(/height="[^"]+" viewBox="0 0 (\d+) [^"]+"/, 'height="' + h + '" viewBox="0 0 $1 ' + h + '"')
-        .replace(/(<rect x="0" y="0" width="\d+" height=")[^"]+/, "$1" + h)
-        .replace(/(<line x1="0.5" y1="0" x2="0.5" y2=")[^"]+/, "$1" + h)
-        .replace(new RegExp('(<line x1="' + (COL_W - 0.5) + '" y1="0" x2="' + (COL_W - 0.5) + '" y2=")[^"]+'), "$1" + h);
-      p.height = h;
-    }
+  // Bottom row: 02 // LATEST POSTS | 03 // BRACKEN HOMELAB, same height so they end flush.
+  const blogNum = 2;
+  const homelabNum = 3;
+  const svgH = (svg) => Number(svg.match(/<svg[^>]*\sheight="([\d.]+)"/)[1]);
+  let target = 0;
+  if (hasHomelab) {
+    target = Math.max(renderBlog(cfg, posts, blogNum, 0, HALF_W).height, svgH(renderHomelab(homelab, homelabNum, HALF_W, 0, thumb, hlLayout)));
   }
-  const blog = renderBlog(cfg, posts, blogNum, Math.round(linksColumnHeight(pieces)));
-  for (const p of pieces) outputs.set(p.file, p.svg);
+  const blog = renderBlog(cfg, posts, blogNum, target, HALF_W);
   outputs.set("blog.svg", blog.svg);
-  console.log("Layout: blog card " + blog.height + "px, links column " + Math.round(linksColumnHeight(pieces)) + "px");
-
-  if (hasProjects && hasHomelab) {
-    // Side by side: give both panels the same height so they end flush.
-    const svgH = (svg) => Number(svg.match(/<svg[^>]*\sheight="([\d.]+)"/)[1]);
-    const ph = svgH(renderProjects(projects, projectsNum, COL_W));
-    const hh = svgH(renderHomelab(homelab, homelabNum, COL_W));
-    const mh = Math.max(ph, hh);
-    outputs.set("projects.svg", renderProjects(projects, projectsNum, COL_W, mh));
-    outputs.set("homelab.svg", renderHomelab(homelab, homelabNum, COL_W, mh));
-  } else {
-    if (hasProjects) outputs.set("projects.svg", renderProjects(projects, projectsNum, FULL_W));
-    if (hasHomelab) outputs.set("homelab.svg", renderHomelab(homelab, homelabNum, FULL_W));
-  }
+  if (hasHomelab) outputs.set("homelab.svg", renderHomelab(homelab, homelabNum, HALF_W, blog.height, thumb, hlLayout));
+  console.log("Layout: bottom cells " + blog.height + "px" + (hasHomelab ? ", homelab " + svgH(outputs.get("homelab.svg")) + "px" : ""));
 
   let changed = 0;
   for (const [file, content] of outputs) {
     if (await writeIfChanged(path.join(ASSETS, file), content)) changed++;
   }
-  const keep = new Set([...outputs.keys()]);
+  const keep = new Set([...outputs.keys(), "avatar.png"]);
   for (const f of await readdir(ASSETS)) {
     if (f.endsWith(".svg") && !keep.has(f)) {
       await unlink(path.join(ASSETS, f));
@@ -620,7 +760,7 @@ async function main() {
       console.log("Removed stale assets/" + f);
     }
   }
-  const readme = buildReadme(cfg, { pieces, hasProjects, hasHomelab, posts });
+  const readme = buildReadme(cfg, { heroPieces: hero.pieces, posts, hasHomelab });
   if (await writeIfChanged(path.join(ROOT, "README.md"), readme)) changed++;
   console.log("Done: " + outputs.size + " SVG assets, " + changed + " file(s) updated.");
 }
